@@ -1,0 +1,76 @@
+# LongTail Lens
+
+See which sampled Solana DEX pools still have liquidity and recent trading activity around day 7 and day 30. The dashboard gives researchers a DEX breakdown, the denominator behind every share, and a pool-by-pool audit.
+
+## Quick start
+
+Use Python 3.10 or newer. From the checkout root, run:
+
+```sh
+python3 run_study.py
+```
+
+Open `report.html` in your browser. The default command replays the bundled GeckoTerminal capture in `data/snapshot/manifest.json` entirely offline with the Python standard library. The [dashboard](docs/index.html) is a standalone page for GitHub Pages generated from the same capture.
+
+<!-- demo captures start -->
+![Cohort overview](docs/screenshots/overview.png)
+
+The headline cards: sampled pools near day 7 and near day 30 against the reserve and volume thresholds, with the sampling caveat underneath.
+
+![Survival by DEX family](docs/screenshots/dex-breakdown.png)
+
+Every share prints its denominator, and DEX families with no cohort members show N/A.
+
+![Pool audit](docs/screenshots/pool-audit.png)
+
+The pool audit behind the near-day-7 share, with each pool’s reserve, trailing 24-hour volume and result.
+
+Demo video: [docs/demo.mp4](docs/demo.mp4) (82 seconds, captioned).
+<!-- demo captures end -->
+
+## Explore the cohorts
+
+```sh
+python3 run_study.py --live --out report.html
+python3 run_study.py --snapshot --pages 10 --out docs/index.html
+python3 run_study.py --help
+```
+
+`--live` fetches current observations for that run. `--snapshot` saves a fresh capture and renders it. A 10-page capture takes about four minutes at the default request pacing. Use `--pages` to change the maximum pages per endpoint. A connection or required request failure exits with an error and preserves the existing capture. To host the dashboard, configure GitHub Pages to serve the repository’s `/docs` folder.
+
+## How CoinGecko API is used
+
+GeckoTerminal is CoinGecko’s onchain API product, and its keyless public API is the default provider. The tool reads the latest pool list, the network’s top pools, and the top pools for selected Solana DEX variants. API response fields drive pool creation time, venue, USD reserve and trailing 24-hour USD volume. Requests start at least 2.2 seconds apart. Retries honor `Retry-After` or use backoff.
+
+| Endpoint under `/networks/solana` | Role |
+| --- | --- |
+| `/new_pools` | Recent listings, typically too young for either milestone |
+| `/pools` | Network-wide ranked discovery |
+| `/dexes/{dex}/pools` | Additional ranked discovery from selected venues |
+
+The snapshot manifest stores the provider, capture interval, per-request UTC timestamps, endpoint URLs, parameters, statuses and the relevant fields from each response. It keeps public pool addresses and the fields needed to replay the study. It drops free-text token names, symbols and other fields outside the study. Known protocol IDs roll up to Raydium, Orca, Pump.fun, PumpSwap and Meteora. Other and unknown DEX rows are labeled in the breakdown when present. A DEX endpoint that returns HTTP 404 appears in the request audit.
+
+Setting `COINGECKO_API_KEY` privately in your shell switches the same study to CoinGecko Pro onchain endpoints for live captures. The CLI sends it as `x-cg-pro-api-key` to CoinGecko Pro and keeps it out of snapshot files. The variable is listed in the empty [.env.example](.env.example).
+
+Data by [CoinGecko API](https://www.coingecko.com/en/api/) via GeckoTerminal or CoinGecko Pro. [Attribution guide](https://brand.coingecko.com/resources/attribution-guide).
+
+## How Solana is used
+
+The study covers Raydium, Orca, Meteora (including DLMM and DAMM variants), Pump.fun, and PumpSwap. Each observation is keyed by the pool’s public Solana mainnet base58 address. The pool audit links back to GeckoTerminal so readers can inspect a pool’s market directly.
+
+## Method and limits
+
+- **Near day 7** includes pools at least 6 and less than 8 days old. **Near day 30** includes pools at least 29 and less than 31 days old. Age is elapsed time since `pool_created_at` at the response’s receipt time. Each address uses its first appearance in the capture. The provider may cache values.
+- **Meets both thresholds** means at least **$1,000 USD reserve** and **$100 trailing 24-hour USD volume**. These are operational proxies for liquidity and activity. They cannot establish executable depth, identify wash trading, or detect a pool that went inactive and later recovered.
+- **Share** means passes divided by pools with both valid metrics in that cohort. Missing metrics appear alongside each denominator. Pools missing creation time cannot be assigned. A cohort with no measurable pools displays **N/A**.
+- The study enumerates recent listings from `/new_pools` and uses the default rankings for `/pools` and `/dexes/{dex}/pools`, which prioritize trailing 24-hour transaction count. Pools with no current activity may be underrepresented in the enumerated sample. The survival shares describe only the enumerated pools in each age cohort with valid metrics. The two cohorts contain different sets of pools observed during the same run, so their shares cannot measure attrition, market-wide survival or the launchpad where a token originated. [GeckoTerminal API reference](https://api.geckoterminal.com/docs/index.html)
+
+## Built during the hackathon
+
+LongTail Lens is a new project built during the Long Tail hackathon window that began 1 December 2026. The build adds a keyless Solana data capture, age-cohort analysis, a CLI and a static pool audit for the Analytics, Data & Media track.
+
+## Verification and submission
+
+Run `python3 -m unittest discover -s tests` for offline checks of data projection, cohort math, request retries, and agreement between the dashboard and CLI. See the [submission summary](docs/SUBMISSION.md) and [demo outline](docs/DEMO_VIDEO.md).
+
+MIT license.
