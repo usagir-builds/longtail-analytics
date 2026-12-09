@@ -1,26 +1,24 @@
 # Demo video and screenshots
 
-Record the walkthrough using the bundled GeckoTerminal dashboard and its offline CLI output. Keep the public recording under three minutes.
+The captioned walkthrough starts with an offline replay of the bundled GeckoTerminal capture, then opens the dashboard generated from that capture. Bash runs the repository's `run_study.py` in a real pseudoterminal (PTY). The recorder saves raw output bytes with their timing and plays them back through xterm.js, including the shell prompt and command echo.
 
-## Capture the walkthrough
+The finished recording runs 70 seconds. Scene ranges measured from the final file (±2s):
+
+| Time | Recorded scene |
+| --- | --- |
+| 0:00–0:13 | The terminal runs the CLI offline and displays the capture timestamp, pool counts, thresholds, and cohort results. |
+| 0:13–0:27 | The headline cards show pass rates, age windows, and thresholds; the view then scrolls so the card footers and the sampling caveat below the cards are visible. The caveat identifies both cohorts as samples from activity-ranked DEX leaderboards. |
+| 0:27–0:41 | The DEX breakdown shows the denominators and N/A entries for families with no cohort members. |
+| 0:41–0:53 | The expanded near-day-7 pool audit shows pool reserves, trailing 24h volume, and threshold results. |
+| 0:53–1:10 | The methodology explains the age windows, thresholds, and limits of sampling from ranked lists. |
+
+## Reproduce the walkthrough
+
+The capture script uses Bash, Playwright with Chromium, FFmpeg, and xterm.js. Set `LONGTAIL_CHROMIUM` to the Chromium executable if needed. Set `LONGTAIL_XTERM_DIR` to the local xterm.js assets or the `@xterm/xterm` package directory to load them offline. Otherwise the recorder loads xterm.js 5.5.0 from jsDelivr.
 
 ```sh
 python3 run_study.py --out docs/index.html
-```
-
-To refresh the snapshot separately, run `python3 run_study.py --snapshot --pages 10 --out docs/index.html`. A 10-page capture takes about four minutes at the default request pacing.
-
-| Time | Show |
-| --- | --- |
-| 0:00–0:25 | Open LongTail Lens and point out the source, capture time and the question the two age cohorts answer. |
-| 0:25–1:05 | Read the two overall cards with their sample sizes. Compare DEX rows and explain any N/A cells. |
-| 1:05–1:45 | Expand the pool audit. Show how reserve and trailing volume determine the result, then open the request provenance. |
-| 1:45–2:20 | Run the CLI offline. Match the printed counts to the dashboard and explain the ranked-list bias. |
-
-The README screenshots and the captioned walkthrough are recorded from the real bundled dashboard and CLI by `scripts/capture_demo.py` (Playwright + FFmpeg; needs the Playwright Chromium build):
-
-```sh
 python3 scripts/capture_demo.py
 ```
 
-It writes `docs/screenshots/overview.png`, `docs/screenshots/dex-breakdown.png`, `docs/screenshots/pool-audit.png` and `docs/demo.mp4`. Verify that values, timestamps, and attribution are readable in the captures before publishing.
+The script writes `docs/demo.mp4` and the overview, DEX breakdown, and full pool-audit section images in `docs/screenshots/`. The pool-audit image includes the CoinGecko attribution at the bottom of the section.
