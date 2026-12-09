@@ -10,12 +10,12 @@ Use Python 3.10 or newer. From the checkout root, run:
 python3 run_study.py
 ```
 
-Open `report.html` in your browser. The default command replays the bundled GeckoTerminal capture in `data/snapshot/manifest.json` entirely offline with the Python standard library. The [dashboard](docs/index.html) is a standalone page for GitHub Pages generated from the same capture.
+Open `report.html` in your browser. The default command replays the bundled GeckoTerminal capture in `data/snapshot/manifest.json` entirely offline with the Python standard library. The live dashboard serves the generated `docs/index.html` from the same capture. [Live dashboard](https://usagir-builds.github.io/longtail-analytics/)
 
 <!-- demo captures start -->
 ![Cohort overview](docs/screenshots/overview.png)
 
-The headline cards: sampled pools near day 7 and near day 30 against the reserve and volume thresholds, with the sampling caveat underneath.
+The bundled GeckoTerminal capture returned 1,743 distinct pools from 100 API requests as of `2026-12-09T16:17:08.257148+00:00`. Among sampled, already-active pools, 66.7% (16/24) near day 7 and 100.0% (6/6) near day 30 met both thresholds. A pool passes with at least $1,000 in reserve and at least $100 in trailing 24h volume.
 
 ![Survival by DEX family](docs/screenshots/dex-breakdown.png)
 
@@ -25,7 +25,7 @@ Every share prints its denominator, and DEX families with no cohort members show
 
 The pool audit behind the near-day-7 share, with each pool’s reserve, trailing 24-hour volume and result.
 
-Demo video: [docs/demo.mp4](docs/demo.mp4) (82 seconds, captioned).
+Demo video: [watch on Loom](https://www.loom.com/share/f42ad2dc710e411db9b41b9a8f6d0e8d) (70 seconds, captioned); the file is also in this repo at [docs/demo.mp4](docs/demo.mp4).
 <!-- demo captures end -->
 
 ## Explore the cohorts
@@ -71,6 +71,6 @@ LongTail Lens is a new project built during the Long Tail hackathon window that 
 
 ## Verification and submission
 
-Run `python3 -m unittest discover -s tests` for offline checks of data projection, cohort math, request retries, and agreement between the dashboard and CLI. See the [submission summary](docs/SUBMISSION.md) and [demo outline](docs/DEMO_VIDEO.md).
+Run `python3 -m unittest discover -s tests` for offline checks of data projection, cohort math, request retries, and agreement between the dashboard and CLI. See the [submission summary](docs/SUBMISSION.md) and [demo walkthrough](docs/DEMO_VIDEO.md).
 
 MIT license.
