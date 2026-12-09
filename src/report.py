@@ -1,6 +1,7 @@
 """Render a standalone dashboard with its cohort and request audit."""
 from decimal import Decimal, ROUND_DOWN, localcontext
 from html import escape
+from urllib.parse import urlsplit
 
 from src import cohorts
 
@@ -92,6 +93,8 @@ def card(age, result):
     )
     return f"""<article class="card"><h3>Near day {age}</h3>
 <p class="big">{result.share}</p>{meter}
+<p>Pools aged {age - cohorts.HALF_WINDOW_DAYS} to &lt;{age + cohorts.HALF_WINDOW_DAYS} days</p>
+<p>Pass requires reserve ≥ ${cohorts.MIN_RESERVE:,} and trailing 24h volume ≥ ${cohorts.MIN_VOLUME:,}.</p>
 <p>{result.passed}/{measured} measured passed · {result.unknown} missing · {result.total} in cohort</p>
 </article>"""
 
@@ -102,15 +105,22 @@ def cohort_cell(result):
             f"{result.unknown} missing · {result.total} total</small></td>")
 
 
-def reading(overall):
-    caveat = (' The shares cover sampled pools from activity-ranked top-pool lists and recent '
-              'listings, a subset of pools launched about 7 or 30 days before capture as described '
-              'in the <a href="#method">methodology</a>.')
+def reading(overall, cohort_sources):
+    if cohort_sources and all("/dexes/" in path for path in cohort_sources):
+        caveat = ("Both cohorts come from activity-ranked top-pool lists "
+                  "(per-DEX leaderboards ranked by trailing 24h transaction count). "
+                  "The recent-listings feed (<code>/new_pools</code>) contributed no cohort members "
+                  "in this capture. The rates describe survival among sampled, already-active pools. "
+                  "They cannot estimate survival across all new launches.")
+    else:
+        caveat = ("The rates describe survival only among sampled pools. "
+                  "Activity-ranked top-pool lists can underrepresent pools with little or no activity.")
+    caveat += ' See the <a href="#method">methodology</a>.'
     available = [age for age, result in overall.items() if result.share != "N/A"]
     if len(available) == 2:
-        return "Read the sample sizes alongside each share before comparing DEXes or ages." + caveat
+        return caveat
     if available:
-        return f"Only the near-day-{available[0]} cohort has measurable pools in this capture." + caveat
+        return f"Only the near-day-{available[0]} cohort has measurable pools in this capture. " + caveat
     return "Neither cohort has measurable pools in this capture. A survival share is unavailable."
 
 
@@ -149,8 +159,16 @@ def render(manifest, members, unique, undated):
                         for label, results in rows)
     pool_tables = "".join(pool_table(age, pools) for age, pools in members.items())
     requests = []
+    # Attribute each cohort pool to its first appearance, as in the study.
+    remaining = {pool.address for pools in members.values() for pool in pools}
+    cohort_sources = set()
     for request in manifest["requests"]:
         status = request["status"]
+        if status == 200 and remaining:
+            found = remaining.intersection(row["address"] for row in request["response"]["pools"])
+            if found:
+                cohort_sources.add(urlsplit(request["url"]).path)
+                remaining.difference_update(found)
         returned = request["response"]["pool_rows"] if status == 200 else "—"
         requests.append(f"<tr><td><code>{escape(request['url'])}</code></td>"
                         f"<td>{escape(request['captured_at_utc'])}</td><td>{status}</td>"
@@ -160,7 +178,7 @@ def render(manifest, members, unique, undated):
     source = escape(manifest["source"])
     return shell(f"""<p class="meta">{source} · As of <time datetime="{end}">{end}</time></p>
 <div class="cards">{cards}</div>
-<p>{reading(overall)}</p>
+<p>{reading(overall, cohort_sources)}</p>
 <section class="panel" aria-labelledby="dex-title"><h2 id="dex-title">By DEX</h2>
 <div class="scroll" tabindex="0"><table><thead><tr>
 <th scope="col">DEX family</th><th scope="col">Near day 7</th><th scope="col">Near day 30</th></tr>
@@ -168,7 +186,7 @@ def render(manifest, members, unique, undated):
 {methodology()}
 <section class="panel"><h2>Pool audit</h2>{pool_tables}<p class="meta">{CREDIT}</p></section>
 <section class="panel"><h2>Capture provenance</h2>
-<p>{unique} distinct pools returned · {undated} missing creation time</p>
+<p>{unique:,} distinct pools from {len(manifest["requests"]):,} API requests · {undated} missing creation time</p>
 <p class="meta">Capture started {start}. Up to {manifest['pages_per_endpoint']} pages per endpoint.</p>
 <details><summary>Show API requests</summary><div class="scroll" tabindex="0"><table>
 <thead><tr><th>Endpoint and parameters</th><th>Captured UTC</th><th>HTTP status</th><th>Rows</th></tr></thead>
