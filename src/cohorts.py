@@ -3,6 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from urllib.parse import parse_qs, urlsplit
 
 from src.data_source import DEXES, api_time
 
@@ -59,12 +60,30 @@ def metric(value):
     return amount if amount.is_finite() and amount >= 0 else None
 
 
-def study(manifest):
+def request_page(request):
+    params = request.get("params", {})
+    if "page" in params:
+        return int(params["page"])
+    query = parse_qs(urlsplit(request.get("url", "")).query)
+    return int(query.get("page", ["1"])[0])
+
+
+def full_depth(manifest):
+    return max((request_page(request) for request in manifest["requests"]), default=1)
+
+
+def depth_comparison(manifest, shallow=3):
+    """Map each page limit to its study result, in shallow then full order."""
+    full = full_depth(manifest)
+    return {depth: study(manifest, max_page=depth) for depth in dict.fromkeys((shallow, full))}
+
+
+def study(manifest, max_page=None):
     seen = set()
     members = {age: [] for age in AGES}
     undated = 0
     for request in manifest["requests"]:
-        if request["status"] != 200:
+        if request["status"] != 200 or (max_page is not None and request_page(request) > max_page):
             continue
         observed = api_time(request["captured_at_utc"])
         for row in request["response"]["pools"]:

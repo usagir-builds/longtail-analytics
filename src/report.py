@@ -105,6 +105,44 @@ def cohort_cell(result):
             f"{result.unknown} missing · {result.total} total</small></td>")
 
 
+def depth_section(manifest, shallow=3):
+    full = cohorts.full_depth(manifest)
+    if full <= shallow:
+        return ""
+    samples = cohorts.depth_comparison(manifest, shallow)
+    tables = [dict(cohorts.table_rows(members)) for members, _, _ in samples.values()]
+    labels = set(tables[0]) | set(tables[1])
+    empty = dict.fromkeys(cohorts.AGES, cohorts.Counts(0, 0, 0))
+    rows = []
+    for label in ["Overall", *sorted(labels - {"Overall"})]:
+        cells = "".join(cohort_cell(table.get(label, empty)[age])
+                        for age in cohorts.AGES for table in tables)
+        rows.append(f'<tr><th scope="row">{escape(label)}</th>{cells}</tr>')
+
+    findings = []
+    for age in cohorts.AGES:
+        first, last = (table["Overall"][age] for table in tables)
+        change = (f"stayed at {last.share}" if first.share == last.share
+                  else f"moved from {first.share} to {last.share}")
+        findings.append(f"the near-day-{age} share {change} "
+                        f"({first.passed + first.below} → {last.passed + last.below} measured)")
+    if all(table[dex][age].share == "N/A" for table in tables
+           for dex in ("Pump.fun", "PumpSwap") for age in cohorts.AGES):
+        findings.append("Pump.fun and PumpSwap remained N/A in both cohorts at both depths")
+    conclusion = ", ".join(findings[:-1]) + ", and " + findings[-1]
+    headers = "".join(f'<th scope="col">Near day {age} · {depth} pages</th>'
+                      for age in cohorts.AGES for depth in samples)
+    return f"""<section class="panel" id="sampling-depth"><h2>Sampling depth</h2>
+<p>Unique pools: {samples[shallow][1]:,} at {shallow} pages per endpoint and {samples[full][1]:,} at {full}.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th scope="col">DEX family</th>{headers}</tr></thead>
+<tbody>{''.join(rows)}</tbody></table></div>
+<p>Across sampled pools, {conclusion}.</p>
+<p>The snapshot preserves each request’s page parameter and order, so keeping the first {shallow} pages
+per endpoint exactly reconstructs the {shallow}-page sample from this capture.</p>
+<p class="meta">{CREDIT}</p></section>
+"""
+
+
 def reading(overall, cohort_sources):
     if cohort_sources and all("/dexes/" in path for path in cohort_sources):
         caveat = ("Both cohorts come from activity-ranked top-pool lists "
@@ -183,7 +221,7 @@ def render(manifest, members, unique, undated):
 <div class="scroll" tabindex="0"><table><thead><tr>
 <th scope="col">DEX family</th><th scope="col">Near day 7</th><th scope="col">Near day 30</th></tr>
 </thead><tbody>{breakdown}</tbody></table></div><p class="meta">{CREDIT}</p></section>
-{methodology()}
+{depth_section(manifest)}{methodology()}
 <section class="panel"><h2>Pool audit</h2>{pool_tables}<p class="meta">{CREDIT}</p></section>
 <section class="panel"><h2>Capture provenance</h2>
 <p>{unique:,} distinct pools from {len(manifest["requests"]):,} API requests · {undated} missing creation time</p>
