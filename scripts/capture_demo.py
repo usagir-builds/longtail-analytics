@@ -140,6 +140,10 @@ def dex_section(page):
     return page.locator('section[aria-labelledby="dex-title"]')
 
 
+def depth_section(page):
+    return page.locator('#sampling-depth')
+
+
 def audit_section(page):
     heading = page.get_by_role("heading", name="Pool audit")
     return page.locator("section.panel").filter(has=heading)
@@ -156,7 +160,20 @@ def screenshots(browser, dashboard, directory):
         viewport={"width": 1280, "height": 900}, device_scale_factor=2)
     page.goto(dashboard)
     page.wait_for_timeout(600)
-    page.screenshot(path=directory / "overview.png")
+    # Overview runs from the page top through the end of the Sampling depth
+    # panel, so the depth comparison — the headline of this refresh — is in
+    # the overview composition. A viewport screenshot is capped at the
+    # viewport, so the overview is taken on a separate tall-viewport page
+    # whose height is the depth panel's document-space bottom (+16px).
+    depth_box = depth_section(page).bounding_box()
+    clip_height = int(depth_box["y"] + depth_box["height"] + 16)
+    tall = browser.new_page(
+        viewport={"width": 1280, "height": clip_height},
+        device_scale_factor=2)
+    tall.goto(dashboard)
+    tall.wait_for_timeout(600)
+    tall.screenshot(path=directory / "overview.png")
+    tall.close()
     dex_section(page).screenshot(path=directory / "dex-breakdown.png")
     audit = expand_audit(page)
     audit.screenshot(path=directory / "pool-audit.png")
@@ -191,6 +208,16 @@ def record(browser, dashboard, chunks, directory):
             f"{message}\n")
 
     try:
+        # Opening scene: the sampling-depth comparison comes first.
+        page.goto(dashboard)
+        page.wait_for_timeout(600)
+        depth_section(page).scroll_into_view_if_needed()
+        page.wait_for_timeout(400)
+        hold("Same snapshot, two sampling depths: 3 pages per endpoint "
+             "(543 pools) vs 10 pages (1,743 pools).", 8000)
+        hold("Depth changes the denominators: day-30 goes from 2/2 at "
+             "3 pages to 6/6 at 10 pages, and day-7 moves from 75.0% "
+             "to 66.7%.", 9000)
         show_terminal(page, chunks, directory)
         hold("Replay the bundled GeckoTerminal capture offline: one command "
              "regenerates the whole study.", 12000)
